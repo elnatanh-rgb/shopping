@@ -1,6 +1,6 @@
 // שומר את קבצי האפליקציה בטלפון, כדי שהיא תיפתח גם בלי רשת.
 // בכל עדכון משנים את מספר הגרסה כאן, והאפליקציה מציגה "יש עדכון".
-const V = 'shop-v4';
+const V = 'shop-v5';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FILES = ['./', './index.html', './config.js', './items.js', './manifest.webmanifest', './icon-192.png', './icon-512.png',
   FB + 'firebase-app.js', FB + 'firebase-auth.js', FB + 'firebase-firestore.js'];

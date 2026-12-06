@@ -60,7 +60,7 @@ tr.d td.n{color:var(--mute)}
 .shh button{width:44px;height:44px;border:0;background:none;font-size:22px;color:var(--mute)}
 .sv{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:start;border:0;border-top:1px solid var(--line);background:none;min-height:60px;padding:8px 4px}
 .sv b{display:block;font-size:16px}.sv small{color:var(--mute);font-size:14px}.sv span{color:var(--mute);font-size:20px}
-pre.txt{white-space:pre-wrap;font:15px/1.6 system-ui,Arial,sans-serif;background:var(--bg);border-radius:10px;padding:12px;margin:0 0 12px;max-height:45vh;overflow:auto}
+pre.txt{white-space:pre-wrap;text-align:right;direction:rtl;font:15px/1.6 system-ui,Arial,sans-serif;background:var(--bg);border-radius:10px;padding:12px;margin:0 0 12px;max-height:45vh;overflow:auto}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .acts button{min-height:48px;border-radius:10px;border:1.5px solid var(--line);background:none;font-weight:700;font-size:15px}
 .acts .ok{background:var(--red);border-color:var(--red);color:#fff}
@@ -117,7 +117,7 @@ const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)&
 const say=t=>{$('#msg').textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>{$('#msg').textContent=''},5000)};
 $('#ct').innerHTML+=CATS.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
 
-const VERSION='1.2';
+const VERSION='1.3';
 $('#ver').textContent='גרסה '+VERSION;
 if('serviceWorker' in navigator){
   const show=()=>$('#upd').classList.add('on');
@@ -260,7 +260,7 @@ function drawSheet(){
   }else{
     const s=saved.find(x=>x.id===view);if(!s){view='list';return drawSheet()}
     $('#shT').textContent=when(s.at);
-    B.innerHTML=`<pre class="txt"></pre><div class="acts"><button class="ok" data-a="share">שיתוף</button><button data-a="copy">העתקה</button><button data-a="dl">הורדה כקובץ</button><button class="del" data-a="del">מחיקה</button><button data-a="back" style="grid-column:1/-1">› חזרה לרשימות</button></div>`;
+    B.innerHTML=`<pre class="txt" dir="rtl"></pre><div class="acts"><button class="ok" data-a="share">שיתוף</button><button data-a="copy">העתקה</button><button data-a="dl">הורדה כקובץ</button><button class="del" data-a="del">מחיקה</button><button data-a="back" style="grid-column:1/-1">› חזרה לרשימות</button></div>`;
     B.querySelector('pre').textContent=s.text;
   }
 }
@@ -276,17 +276,18 @@ $('#shB').addEventListener('click',async e=>{
   const s=saved.find(x=>x.id===view);if(!s)return;
   if(a==='back'){view='list';drawSheet()}
   else if(a==='share'){
-    if(navigator.share){try{await navigator.share({title:'רשימת קניות',text:s.text})}catch(err){}}
+    if(navigator.share){try{await navigator.share({title:'רשימת קניות',text:rtl(s.text)})}catch(err){}}
     else copy(s.text);
   }
   else if(a==='copy')copy(s.text);
   else if(a==='dl')download(s);
   else if(a==='del'){const keep={...s};delete keep.id;deleteDoc(doc(savedCol,s.id));view='list';drawSheet();toast('הרשימה נמחקה',()=>setDoc(doc(savedCol,s.id),keep))}
 });
-async function copy(t){try{await navigator.clipboard.writeText(t);toast('הרשימה הועתקה. אפשר להדביק בוואטסאפ או בפתקים')}catch(e){toast('ההעתקה לא הצליחה')}}
+const rtl=t=>t.split('\n').map(l=>'\u200F'+l.replace(/^\u200F+/,'')).join('\n');
+async function copy(t){t=rtl(t);try{await navigator.clipboard.writeText(t);toast('הרשימה הועתקה. אפשר להדביק בוואטסאפ או בפתקים')}catch(e){toast('ההעתקה לא הצליחה')}}
 function download(s){
   const d=new Date(s.at),fname=`רשימת קניות ${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.txt`;
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+s.text],{type:'text/plain;charset=utf-8'}));a.download=fname;document.body.appendChild(a);a.click();a.remove();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rtl(s.text)],{type:'text/plain;charset=utf-8'}));a.download=fname;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('הקובץ ירד לתיקיית "הורדות" (Downloads)');
 }
 
