@@ -40,6 +40,11 @@ td.n{font-weight:600;overflow-wrap:anywhere;line-height:1.3;padding-block:8px}
 tr.d td.n{color:var(--mute)}
 .pr{width:100%;height:40px;border:1.5px solid var(--line);background:var(--field);border-radius:8px;padding:0 6px;font-size:16px;text-align:center}
 .empty{text-align:center;color:var(--mute);padding:40px 10px}
+.srch{width:100%;height:46px;border:1.5px solid var(--line);background:var(--field);border-radius:10px;padding:0 12px;font-size:16px;margin-bottom:8px}
+.upd{position:fixed;bottom:16px;inset-inline:12px;max-width:480px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;padding-inline-start:16px;display:none;justify-content:space-between;align-items:center;gap:10px;z-index:6;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.upd.on{display:flex}
+.upd button{border:0;background:var(--mus);color:#22191a;font-weight:700;border-radius:8px;min-height:44px;padding:0 16px}
+.ver{text-align:center;color:var(--mute);font-size:12px;margin:-80px 0 90px}
 .gate{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px;z-index:5;text-align:center}
 .gate.on{display:flex}
 .gate h2{margin:0 0 8px;font-size:26px}.gate p{color:var(--mute);max-width:26em;margin:0 auto 20px}
@@ -56,11 +61,14 @@ tr.d td.n{color:var(--mute)}
 </form>
 <p class="msg" id="msg" role="status"></p>
 <div class="bar"><button class="lnk m" id="out">יציאה</button><button class="lnk" id="exp">שמירה לקובץ</button></div>
+<input class="srch" id="q" type="search" placeholder="🔍 חיפוש מוצר…" aria-label="חיפוש מוצר" autocomplete="off">
 <table>
   <thead><tr><th class="c1">V</th><th>מוצר</th><th class="c3">מחיר ₪</th></tr></thead>
   <tbody id="tb"><tr><td colspan="3" class="empty">טוען את הרשימה…</td></tr></tbody>
 </table>
+<p class="ver" id="ver"></p>
 </div>
+<div class="upd" id="upd" role="status"><span>יש עדכון לאפליקציה</span><button id="updBtn">עדכון עכשיו</button></div>
 <div class="gate" id="gate"><div><h2 id="gT">כניסה לרשימה</h2><p id="gP">נכנסים עם חשבון הגוגל המשותף שלכם. רק החשבון שהוגדר יכול לראות ולערוך את הרשימה.</p><button id="login">כניסה עם Google</button></div></div>
 
 <script type="module">
@@ -78,7 +86,19 @@ const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)&
 const say=t=>{$('#msg').textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>{$('#msg').textContent=''},5000)};
 $('#ct').innerHTML+=CATS.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
 
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const VERSION='1.1';
+$('#ver').textContent='גרסה '+VERSION;
+if('serviceWorker' in navigator){
+  const show=()=>$('#upd').classList.add('on');
+  navigator.serviceWorker.register('sw.js').then(reg=>{
+    if(reg.waiting&&navigator.serviceWorker.controller)show();
+    reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)show()})});
+    $('#updBtn').addEventListener('click',()=>{$('#updBtn').textContent='מעדכן…';(reg.waiting||reg.installing)?.postMessage('update');setTimeout(()=>location.reload(),3000)});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})});
+  }).catch(()=>{});
+  let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!reloaded&&$('#upd').classList.contains('on')){reloaded=true;location.reload()}});
+}
 
 if(firebaseConfig.apiKey==='PASTE_HERE'){
   $('#gT').textContent='חסרות הגדרות Firebase';$('#gP').textContent='צריך להדביק את ההגדרות בקובץ config.js (שלב 4 במדריך).';$('#login').hidden=true;$('#gate').classList.add('on');
@@ -99,7 +119,8 @@ addEventListener('online',status);addEventListener('offline',status);
 function render(){
   if(document.activeElement&&document.activeElement.matches('#tb input')){late=true;return}
   late=false;
-  const all=Object.entries(items);
+  const q=$('#q').value.trim();
+  const all=Object.entries(items).filter(([,i])=>!q||String(i.name).includes(q));
   const groups=[...CATS.map(c=>c[0]),...new Set(all.map(([,i])=>i.cat).filter(c=>!CN[c]))];
   let h='';
   for(const c of groups){
@@ -109,7 +130,7 @@ function render(){
     h+=`<tr class="sec"><td colspan="3">${esc(CN[c]||c||'שונות')}<span>${n?n+' מסומנים':''}</span></td></tr>`+
       rows.map(([id,i])=>`<tr class="${i.done?'d':''}" data-id="${esc(id)}"><td class="c1"><button class="ck" aria-pressed="${!!i.done}" aria-label="סימון ${esc(i.name)}"><span>✓</span></button></td><td class="n">${esc(i.name)}</td><td class="c3"><input class="pr" type="text" inputmode="decimal" value="${i.price?esc(i.price):''}" placeholder="—" aria-label="מחיר ${esc(i.name)}"></td></tr>`).join('');
   }
-  $('#tb').innerHTML=h||`<tr><td colspan="3" class="empty">${fromCache?'טוען את הרשימה…':'הרשימה ריקה. מוסיפים מוצר למעלה.'}</td></tr>`;
+  $('#tb').innerHTML=h||`<tr><td colspan="3" class="empty">${q?`לא נמצא מוצר בשם "${esc(q)}". אפשר להוסיף אותו למעלה.`:fromCache?'טוען את הרשימה…':'הרשימה ריקה. מוסיפים מוצר למעלה.'}</td></tr>`;
 }
 
 async function seed(){
@@ -169,14 +190,18 @@ $('#add').addEventListener('submit',e=>{
   $('#nm').value='';$('#ct').value='';say(`"${name}" נוסף ל${CN[cat]}`);
 });
 
+$('#q').addEventListener('input',render);
 const pad=n=>String(n).padStart(2,'0');
 $('#exp').addEventListener('click',async()=>{
-  const d=new Date(),all=Object.values(items);
-  let txt=`רשימת קניות – ${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}\n`;
-  for(const [c,n] of CATS){
+  const d=new Date(),all=Object.values(items).filter(i=>i.done);
+  if(!all.length){say('אין מוצרים מסומנים. מסמנים V ליד מה שצריך ואז שומרים');return}
+  let txt=`רשימת קניות – ${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}\n`,sum=0,np=0;
+  const groups=[...CATS,...[...new Set(all.map(i=>i.cat).filter(c=>!CN[c]))].map(c=>[c,c||'שונות'])];
+  for(const [c,n] of groups){
     const rows=all.filter(i=>i.cat===c).sort((a,b)=>a.ord-b.ord);if(!rows.length)continue;
-    txt+=`\n${n}:\n`+rows.map(i=>`${i.done?'[V]':'[ ]'} ${i.name}${i.price?' – ₪'+i.price:''}`).join('\n')+'\n';
+    txt+=`\n${n}:\n`+rows.map(i=>{if(i.price)sum+=i.price;else np++;return `• ${i.name}${i.price?' – ₪'+i.price:''}`}).join('\n')+'\n';
   }
+  txt+=`\nסה״כ ${all.length} מוצרים`+(sum?` · ₪${Math.round(sum*100)/100}`:'')+(np&&sum?` (${np} בלי מחיר)`:'')+'\n';
   const fname=`רשימת קניות ${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.txt`;
   const blob=new Blob(['﻿'+txt],{type:'text/plain;charset=utf-8'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();a.remove();

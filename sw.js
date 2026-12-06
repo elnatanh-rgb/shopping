@@ -1,12 +1,15 @@
 // שומר את קבצי האפליקציה בטלפון, כדי שהיא תיפתח גם בלי רשת.
-const V = 'shop-v2';
+// בכל עדכון משנים את מספר הגרסה כאן, והאפליקציה מציגה "יש עדכון".
+const V = 'shop-v3';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FILES = ['./', './index.html', './config.js', './items.js', './manifest.webmanifest', './icon-192.png', './icon-512.png',
   FB + 'firebase-app.js', FB + 'firebase-auth.js', FB + 'firebase-firestore.js'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // מוריד את הגרסה החדשה ישר מהרשת, בלי עותקים ישנים
+  e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(u => new Request(u, { cache: 'reload' })))));
 });
+self.addEventListener('message', e => { if (e.data === 'update') self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
@@ -17,8 +20,8 @@ self.addEventListener('fetch', e => {
   if (!own && !r.url.startsWith(FB)) return;            // סנכרון מול Firebase עובר ישר לרשת
   e.respondWith(caches.open(V).then(async c => {
     const hit = await c.match(r, { ignoreSearch: own });
-    const net = fetch(r).then(res => { if (res.ok) c.put(r, res.clone()); return res; }).catch(() => null);
-    if (hit) { e.waitUntil(net); return hit; }           // מהטלפון מיד, ועדכון ברקע
-    return (await net) || (r.mode === 'navigate' ? c.match('./index.html') : Response.error());
+    if (hit) return hit;
+    try { return await fetch(r); }
+    catch (err) { return r.mode === 'navigate' ? (await c.match('./index.html')) : Response.error(); }
   }));
 });
